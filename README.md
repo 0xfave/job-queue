@@ -1,43 +1,59 @@
-# Rust Template [![Github Actions][gha-badge]][gha] [![License: MIT][license-badge]][license]
+# Job Queue
 
-[gha]: https://github.com/PaulRBerg/rust-template/actions
-[gha-badge]: https://github.com/PaulRBerg/rust-template/actions/workflows/ci.yml/badge.svg
-[license]: https://opensource.org/licenses/MIT
-[license-badge]: https://img.shields.io/badge/License-MIT-blue.svg
+A Rust job queue for LLM inference workloads. PostgreSQL-backed with LISTEN/NOTIFY for worker dispatch.
 
-A template for developing Rust projects, with sensible defaults.
+## Architecture
 
-## Getting Started
+Three concurrent tokio tasks:
 
-Click the [`Use this template`](https://github.com/PaulRBerg/rust-template/generate) button at the top of the page to
-create a new repository with this repo as the initial state.
+1. **HTTP API** — Axum server with POST/GET endpoints for job submission and status
+2. **Scheduler** — polls for due Pending jobs, promotes to Running, NOTIFYs workers
+3. **Heartbeat Monitor** — detects timed-out Running jobs, marks Failed with retry logic
 
-## Features
+Workers listen on a Postgres channel and execute jobs concurrently via `tokio::sync::Semaphore`.
 
-### Sensible Defaults
+## Job State Machine
 
-This template comes with sensible default configurations in the following files:
-
-```text
-├── .editorconfig
-├── .gitignore
-├── .prettierrc.yml
-├── Cargo.toml
-├── justfile
-└── rustfmt.toml
+```
+Pending → Running → Completed
+                 → Failed → retry_count+1 → if retries left → Pending
+                                           → if exhausted   → PermanentlyFailed → DLQ
 ```
 
-### GitHub Actions
+## Quick Start
 
-This template comes with GitHub Actions pre-configured. Your code will be linted and tested on every push and pull
-request made to the `main` branch.
+```bash
+# Set up database
+createdb job_queue
+sqlx migrate run
 
-You can edit the CI script in [.github/workflows/ci.yml](./.github/workflows/ci.yml).
+# Run the server
+WORKER_CONCURRENCY=10 cargo run
 
-## Usage
+# Submit a job
+curl -X POST http://localhost:3000/jobs \
+  -H "Content-Type: application/json" \
+  -d '{"prompt": "Hello, world"}'
 
-See [The Rust Book](https://doc.rust-lang.org/book/) and [The Cargo Book](https://doc.rust-lang.org/cargo/index.html).
+# Check job status
+curl http://localhost:3000/jobs/<job_id>
 
-## License
+# Run load test
+cargo run -p load-tester -- --concurrency 20 --total-jobs 200
+```
 
-This project is licensed under MIT.
+## Configuration
+
+| Env Var | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | (required) | Postgres connection string |
+| `WORKER_CONCURRENCY` | 10 | Max concurrent jobs per worker |
+| `HEARTBEAT_TIMEOUT` | 30s | Seconds before a running job is considered dead |
+
+## Stack
+
+- **Rust** with tokio async runtime
+- **Axum** for HTTP
+- **SQLx** with compile-time checked queries
+- **PostgreSQL** with LISTEN/NOTIFY
+- No managed queues, no Redis

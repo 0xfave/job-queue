@@ -1,22 +1,25 @@
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+[workspace]
+members = ["load-tester"]
 
 [package]
-    authors = ["Paul Razvan Berg"]
+    authors = ["0xfave"]
     description = "A template for developing Rust projects, with sensible defaults"
     edition = "2021"
-    homepage = "https://github.com/PaulRBerg/rust-template"
+    homepage = "https://github.com/0xfave/job-queue"
     license = "MIT"
-    name = "rust-template"
+    name = "job-queue"
     version = "0.1.0"
 
 [dependencies]
-
-    # The core APIs, including the Serialize and Deserialize traits. Always
-    # required when using Serde. The "derive" feature is only required when
-    # using #[derive(Serialize, Deserialize)] to make Serde work with structs
-    # and enums defined in your crate.
+    axum = "0.8.9"
+    chrono = { version = "0.4.45", features = ["serde"] }
+    dotenvy = "0.15.7"
     serde = { version = "1.0", features = ["derive"] }
 
     # Each data format lives in its own crate; the sample code below uses JSON
     # but you may be using a different one.
     serde_json = "1.0"
+    sqlx = { version = "0.9.0", features = ["runtime-tokio", "postgres", "uuid", "chrono"] }
+    thiserror = "2.0.18"
+    tokio = { version = "1.52.3", features = ["full"] }
+    uuid = { version = "1.23.4", features = ["v4", "serde"] }
