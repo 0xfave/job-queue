@@ -30,6 +30,7 @@ pub async fn get_job_by_id(pool: &PgPool, job_id: &JobId) -> Result<Option<Job>,
         created_at: row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
         started_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("started_at"),
         completed_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("completed_at"),
+        result: row.get::<Option<String>, _>("result"),
         last_heartbeat_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("last_heartbeat_at"),
     }))
 }
@@ -54,6 +55,7 @@ pub async fn claim_pending_jobs(pool: &PgPool) -> Result<Vec<Job>, sqlx::Error> 
             created_at: row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
             started_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("started_at"),
             completed_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("completed_at"),
+            result: row.get::<Option<String>, _>("result"),
             last_heartbeat_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("last_heartbeat_at"),
         })
         .collect())
@@ -99,15 +101,17 @@ pub async fn fail_timed_out_jobs(pool: &PgPool) -> Result<Vec<Job>, sqlx::Error>
             created_at: row.get::<chrono::DateTime<chrono::Utc>, _>("created_at"),
             started_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("started_at"),
             completed_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("completed_at"),
+            result: row.get::<Option<String>, _>("result"),
             last_heartbeat_at: row.get::<Option<chrono::DateTime<chrono::Utc>>, _>("last_heartbeat_at"),
         })
         .collect())
 }
 
 // complete query to set status = 'Completed', completed_at = NOW()
-pub async fn complete_job(pool: &PgPool, job_id: &JobId) -> Result<(), sqlx::Error> {
-    sqlx::query("UPDATE jobs SET status = 'Completed', completed_at = NOW() WHERE id = $1")
+pub async fn complete_job(pool: &PgPool, job_id: &JobId, result: Option<String>) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE jobs SET status = 'Completed', completed_at = NOW(), result = $2 WHERE id = $1")
         .bind(job_id.0)
+        .bind(result)
         .execute(pool)
         .await?;
     Ok(())

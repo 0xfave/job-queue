@@ -2,6 +2,7 @@ mod api;
 mod db;
 mod domain;
 mod error;
+mod llm;
 mod monitor;
 mod scheduler;
 mod worker;

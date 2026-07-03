@@ -46,5 +46,6 @@ pub struct Job {
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub started_at: Option<chrono::DateTime<chrono::Utc>>,
     pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub result: Option<String>,
     pub last_heartbeat_at: Option<chrono::DateTime<chrono::Utc>>,
 }

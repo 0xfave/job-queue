@@ -9,6 +9,7 @@ CREATE TABLE jobs (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     started_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
+    result TEXT,
     last_heartbeat_at TIMESTAMPTZ
 );
 

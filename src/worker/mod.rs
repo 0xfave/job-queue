@@ -4,7 +4,7 @@ use sqlx::{postgres::PgListener, PgPool};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
-use crate::{db::queries, domain::job::JobId};
+use crate::{db::queries, domain::job::JobId, llm::groq::call_groq};
 
 pub async fn run_worker(pool: Arc<PgPool>) {
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL not set");
@@ -54,6 +54,23 @@ pub async fn run_worker(pool: Arc<PgPool>) {
         tokio::spawn(async move {
             println!("[{}] worker: processing job {job_id}", chrono::Utc::now().format("%H:%M:%S%.3f"));
 
+            // Fetch job to get the prompt
+            let job = match queries::get_job_by_id(&task_pool, &JobId(job_id)).await {
+                Ok(Some(j)) => j,
+                Ok(None) => {
+                    eprintln!("worker: job {job_id} not found");
+                    drop(permit);
+                    return;
+                }
+                Err(e) => {
+                    eprintln!("worker: failed to fetch job {job_id}: {e}");
+                    drop(permit);
+                    return;
+                }
+            };
+
+            let prompt = job.payload.get("prompt").and_then(|v| v.as_str()).unwrap_or("");
+
             let hb_pool = task_pool.clone();
             let hb_id = job_id;
             let hb_handle = tokio::spawn(async move {
@@ -65,10 +82,23 @@ pub async fn run_worker(pool: Arc<PgPool>) {
                 }
             });
 
-            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            // Call Groq API
+            let api_key = std::env::var("GROQ_API_KEY").expect("GROQ_API_KEY not set");
+            let model = std::env::var("GROQ_MODEL").unwrap_or_else(|_| "llama-3.1-8b-instant".to_string());
+            let response = match call_groq(prompt, &api_key, &model).await {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("worker: Groq call failed for job {job_id}: {e}");
+                    hb_handle.abort();
+                    drop(permit);
+                    return;
+                }
+            };
+
             hb_handle.abort();
 
-            if let Err(e) = queries::complete_job(&task_pool, &JobId(job_id)).await {
+            // Complete job with response
+            if let Err(e) = queries::complete_job(&task_pool, &JobId(job_id), Some(response)).await {
                 eprintln!("worker: failed to complete job {job_id}: {e}");
             }
             println!("[{}] worker: job {job_id} done", chrono::Utc::now().format("%H:%M:%S%.3f"));
