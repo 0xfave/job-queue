@@ -1,6 +1,6 @@
-use sqlx::{PgPool, query};
-use tokio::time::sleep;
+use sqlx::{query, PgPool};
 use std::{sync::Arc, time::Duration};
+use tokio::time::sleep;
 
 use crate::db::queries::claim_pending_jobs;
 
@@ -12,11 +12,7 @@ pub async fn run(pool: Arc<PgPool>) {
         sleep(Duration::from_millis(500)).await;
         let jobs = claim_pending_jobs(&pool).await.unwrap_or_default();
         for job in jobs {
-            query("SELECT pg_notify('job_channel', $1)")
-                .bind(job.id.0.to_string())
-                .execute(&*pool)
-                .await
-                .ok();
+            query("SELECT pg_notify('job_channel', $1)").bind(job.id.0.to_string()).execute(&*pool).await.ok();
         }
     }
 }

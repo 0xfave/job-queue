@@ -4,6 +4,8 @@ A Rust job queue for LLM inference workloads. PostgreSQL-backed with LISTEN/NOTI
 
 ## Architecture
 
+![Architecture Diagram](docs/job_queue.png)
+
 Three concurrent tokio tasks:
 
 1. **HTTP API** — Axum server with POST/GET endpoints for job submission and status

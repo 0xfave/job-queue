@@ -4,4 +4,3 @@ target/
 # files
 **/*.rs.bk
 .env
-*.png

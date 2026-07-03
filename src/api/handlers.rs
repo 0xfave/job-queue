@@ -1,9 +1,16 @@
-use std::sync::Arc;
-use axum::{Json, extract::{Path, State}, http::StatusCode};
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Json,
+};
 use sqlx::PgPool;
+use std::sync::Arc;
 
-use crate::{api::types::{SubmitJobRequest, SubmitJobResponse}, db::queries::{get_job_by_id, insert_job}, domain::job::{Job, JobId, MaxRetries}};
-
+use crate::{
+    api::types::{SubmitJobRequest, SubmitJobResponse},
+    db::queries::{get_job_by_id, insert_job},
+    domain::job::{Job, JobId, MaxRetries},
+};
 
 pub async fn submit_job(
     State(pool): State<Arc<PgPool>>,
@@ -26,10 +33,7 @@ pub async fn submit_job(
     Ok(Json(SubmitJobResponse { id: job_id }))
 }
 
-pub async fn get_job(
-    State(pool): State<Arc<PgPool>>,
-    Path(job_id): Path<JobId>,
-) -> Result<Json<Job>, StatusCode> {
+pub async fn get_job(State(pool): State<Arc<PgPool>>, Path(job_id): Path<JobId>) -> Result<Json<Job>, StatusCode> {
     let job = get_job_by_id(&*pool, &job_id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?

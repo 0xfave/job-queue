@@ -48,4 +48,3 @@ pub struct Job {
     pub completed_at: Option<chrono::DateTime<chrono::Utc>>,
     pub last_heartbeat_at: Option<chrono::DateTime<chrono::Utc>>,
 }
-

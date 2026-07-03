@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sqlx::{PgPool, postgres::PgListener};
+use sqlx::{postgres::PgListener, PgPool};
 use tokio::sync::Semaphore;
 use uuid::Uuid;
 
@@ -8,10 +8,7 @@ use crate::{db::queries, domain::job::JobId};
 
 pub async fn run_worker(pool: Arc<PgPool>) {
     let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL not set");
-    let max_concurrency: usize = std::env::var("WORKER_CONCURRENCY")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(10);
+    let max_concurrency: usize = std::env::var("WORKER_CONCURRENCY").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let semaphore = Arc::new(Semaphore::new(max_concurrency));
 
     let mut listener = match PgListener::connect(&db_url).await {

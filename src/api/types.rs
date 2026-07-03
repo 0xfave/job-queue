@@ -2,7 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::domain::job::JobId;
 
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct SubmitJobRequest {
     pub prompt: String,
