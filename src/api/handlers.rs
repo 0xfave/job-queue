@@ -23,10 +23,10 @@ pub async fn submit_job(
     let max_retries = MaxRetries::try_new(body.max_retries.unwrap_or(3)).map_err(|_| StatusCode::BAD_REQUEST)?;
 
     // determine scheduled_at
-    let scheduled_at = body.scheduled_at.unwrap_or_else(|| chrono::Utc::now());
+    let scheduled_at = body.scheduled_at.unwrap_or_else(chrono::Utc::now);
 
     // submit the job to the queue
-    let job_id = insert_job(&*pool, &payload, Some(scheduled_at), &max_retries)
+    let job_id = insert_job(&pool, &payload, Some(scheduled_at), &max_retries)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
@@ -34,7 +34,7 @@ pub async fn submit_job(
 }
 
 pub async fn get_job(State(pool): State<Arc<PgPool>>, Path(job_id): Path<JobId>) -> Result<Json<Job>, StatusCode> {
-    let job = get_job_by_id(&*pool, &job_id)
+    let job = get_job_by_id(&pool, &job_id)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
